@@ -1,0 +1,296 @@
+---
+title: 'Practical work: formulate an ecological question and collect the data to answer it'
+subtitle: "Which factors impact the time it takes for ants to reach food?"
+author: "Group BE: Gonçalo Santos, Inês Gaspar and Hugo Barbosa"
+date: "`r format(Sys.Date(),'%d %B %Y')`" 
+toc: true
+number-sections: true
+colorlinks: true
+format:
+  html: 
+    code-fold: true
+    html-math-method: katex
+    self-contained: true
+  pdf: 
+    geometry: 
+      - top=30mm
+      - left=20mm
+  docx: default
+editor: visual
+csl: mee.csl
+bibliography: ENrefs.bib
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Introduction (3/20)
+
+Ants are social insects that rely on chemical signals and environmental information to locate and collect food. Their foraging behavior is influenced by several factors, including food characteristics, nutritional composition, and the distance between the colony and the food source. Understanding these factors helps clarify how ants search for and select food under varying conditions.
+
+In this study, we investigated the factors associated with the time it takes for the first ant to reach a food source. We focused on three explanatory variables: food type (plum, bread, and chicken), sugar addition (with and without added sugar), and the distance between the colony entrance and the food, which was randomly varied between 10 and 50 cm. Our main objective was to determine whether these variables were associated with differences in ant arrival time. We expected food type and sugar addition to alter food attractiveness, while greater distances would lead to longer arrival times.
+
+## The question (1/20)
+
+Our main research question was:
+
+**Which factors influence the time it takes for the first ant to reach a food source?**
+
+To answer this question, we investigated three specific research questions:
+
+1.  Does food type influence the time it takes for the first ant to reach the food?
+
+2.  Does adding sugar to the food influence the arrival time of the first ant?
+
+3.  Does the distance between the ant colony and the food source influence arrival time?
+
+## The data (1/20)
+
+The data used in this study were collected through field experiments and organised in an Excel spreadsheet.
+
+- **Data file (.xlsx):** Trabalho eco numerica, final
+
+- **Metadata file (.txt): not submited**
+
+- **Final report:** Final report, GroupBE.qmd.
+
+The dataset contained the following variables:
+
+- **Y – Response variable (continuous):** Arrival time (seconds), measured from food placement until the first ant reached the food source.
+
+- **X1 – Explanatory variable (binary):** Sugar addition (Yes/No).
+
+- **X2 – Explanatory variable (categorical):** Food type (plum, bread and chicken).
+
+- **X3 – Explanatory variable (continuous):** Distance (cm) between the colony entrance and the food source, randomly selected between 10 and 50 cm.
+
+Each observation represented one experimental trial, recording the arrival time of the first ant.
+
+# Methods (3/20)
+
+The experiment was conducted using a single ant colony, with its entrance serving as the reference point for measuring the distance to each food source.
+
+Three food types were tested: plum, bread and chicken, each under two conditions: with and without added sugar. For each trial, the distance between the colony entrance and the food source was randomly selected between 10 and 50 cm using Excel. The food was then placed at the corresponding distance.
+
+Arrival time was recorded in seconds, measured from food placement until the first ant reached the food source. This procedure was repeated across the different combinations of food type and sugar addition.
+
+Data collection took place on different days. We attempted to maintain approximately the same time of day and similar weather conditions to minimise the influence of external factors. Conducting trials on separate days also aimed to reduce potential habituation to the food sources.
+
+After collection, the observations were organised in Excel and imported into RStudio for data exploration and statistical analysis.
+
+## Read the data in (1/20)
+
+```{r}
+# Import the collected data
+library(readxl)
+dados <-readxl::read_excel(file.choose())
+```
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+library(dplyr)
+library(ggplot2)
+library(car)
+library(knitr)
+#
+dados <- dados %>%
+  mutate(
+    Alimento = factor(`Tipo de alimento`),
+    Acucar = factor(`Açucar adicionado (Sim/Não)`),
+    Distancia = as.numeric(`Distância (cm)`),
+    Tempo = as.numeric(`Tempo (s)`)
+  )
+```
+
+# Exploratory Data Analysis (4/20)
+
+## Influence of food type on arrival time
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+
+# Normality test
+modelolinear_dados <- lm(dados[["Tempo (s)"]] ~ dados[["Tipo de alimento"]])
+residuos <- residuals(modelolinear_dados)
+shapiro.test(residuos)
+```
+
+To determine whether our data follows a normal distribution, we first constructed a linear model for time based on food type and performed a Shapiro-Wilk test on the model's residuals. The resulting p-value was 0.00138; since this value is less than 0.05, we rejected the null hypothesis (H0), as there is evidence that the residuals do not follow a normal distribution. Consequently, we proceeded with a non-parametric analysis using the Kruskal-Wallis test (suitable for 3 or more samples).
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+# Descriptive statistics
+dados %>%
+  group_by(Alimento) %>%
+  summarise(
+    N = n(),
+    Mean = mean(Tempo, na.rm = TRUE),
+    Median = median(Tempo, na.rm = TRUE),
+    SD = sd(Tempo, na.rm = TRUE)
+  )
+
+# Boxplot
+boxplot(dados[["Tempo (s)"]] ~ dados[["Tipo de alimento"]],
+        col = c("#FA8072", "#70AD47", "#5B9BD5"),
+        main = "Arrival time by food type",
+        xlab = "Food type",
+        ylab = "Arrival time (seconds)")
+```
+
+To explore differences in arrival time between food types, we compared the distributions for plum, bread and chicken. Plum showed the lowest arrival times (mean = 168.33 s; median = 159 s), followed by bread (mean = 275.48 s; median = 287 s) and chicken (mean = 360.13 s; median = 372 s). This pattern suggests that food type may be associated with the time taken for the first ant to reach the food source.
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+kruskal.test(dados$`Tempo (s)` ~ dados$`Tipo de alimento`)
+```
+
+To investigate whether arrival time differed between food types, we performed a Kruskal–Wallis test. The results indicated a statistically significant difference in arrival time between the three food types. This suggests that food type is associated with how quickly the first ant reaches the food source. We therefore performed a Dunn post-hoc test to identify which food types differed from each other.
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+library(dunn.test)
+with(dados,dunn.test(dados$`Tempo (s)`,dados$`Tipo de alimento`))
+```
+
+The Dunn post-hoc test showed significant differences between all three pairs of food types: plum and bread, plum and chicken, and bread and chicken. These results indicate that arrival times differed between each food type, with plum generally showing shorter arrival times than bread and chicken.
+
+## Influence of sugar addition on arrival time
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+# Descriptive statistics
+dados %>%
+  group_by(Acucar) %>%
+  summarise(
+    N = n(),
+    Mean = mean(Tempo, na.rm = TRUE),
+    Median = median(Tempo, na.rm = TRUE),
+    SD = sd(Tempo, na.rm = TRUE)
+  )
+# Boxplot
+ggplot(dados, aes(x = Acucar, y = Tempo, fill = Acucar)) +
+  geom_boxplot(alpha = 0.75) +
+  labs(
+    title = "Influence of sugar addition on arrival time",
+    x = "Sugar added",
+    y = "Arrival time (seconds)",
+    fill = "Sugar added"
+  ) +
+  scale_x_discrete(labels = c("N" = "No", "S" = "Yes")) +
+  scale_fill_manual(values = c("N" = "#69B3A2", "S" = "white"),
+                    labels = c("N" = "No", "S" = "Yes")) +
+  theme_minimal()
+
+```
+
+We compared arrival times between trials with and without added sugar. The median arrival time was 291(s) without sugar and 241(s) with sugar. Although the median was lower when sugar was added, the distributions showed considerable overlap. This suggests a possible tendency towards shorter arrival times with added sugar, although the difference is not clearly established by the descriptive analysis alone.
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+teste_mw <- wilcox.test(Tempo ~ Acucar, data = dados, exact = FALSE)
+print(teste_mw)
+```
+
+To assess whether the addition of sugar was associated with differences in arrival time, we performed a Mann–Whitney U test. The results did not show a statistically significant difference between trials with and without added sugar (p = 0.092). Although the median arrival time was lower in the trials with added sugar, the evidence was insufficient to conclude that sugar addition was associated with a difference in arrival time.
+
+## Influence of distance on arrival time
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+# Scatterplot
+ggplot(dados, aes(x = `Distância (cm)`, y = `Tempo (s)`, color = `Tipo de alimento`)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = TRUE) +
+  labs(
+    title = "Relationship between distance and arrival time",
+    x = "Distance from colony (cm)",
+    y = "Arrival time (seconds)",
+    color = "Food type"
+  ) +
+  theme_minimal()
+```
+
+We examined the relationship between distance and arrival time using a scatterplot. The trend lines suggest a positive relationship, with arrival time generally increasing as distance increases. However, the points are widely dispersed, indicating that distance alone does not explain the variation in arrival time.
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+teste_spearman <- cor.test(
+  dados$`Distância (cm)`,
+  dados$`Tempo (s)`,
+  method = "spearman",
+  exact = FALSE
+)
+
+teste_spearman
+```
+
+To investigate the relationship between distance and arrival time, we performed a Spearman correlation test. The results showed a positive and statistically significant association (ρ ≈ 0.30, p \< 0.05). This indicates that greater distances tended to be associated with longer arrival times, although the relationship was relatively weak.
+
+# Discussion (4/20)
+
+The results suggest that food type and distance were associated with the time taken for the first ant to reach a food source. Plum had the shortest arrival times, followed by bread and chicken. This may indicate that ants responded differently to the three food types, potentially due to differences in their chemical composition or other food characteristics. The addition of sugar was associated with lower median arrival times. However, the Mann–Whitney test did not reveal a statistically significant difference. Therefore, although sugar may have influenced ant arrival, our results do not provide sufficient evidence to support this conclusion. Distance showed a positive association with arrival time, suggesting that ants generally took longer to reach food sources placed further from the colony. Nevertheless, the relatively weak correlation indicates that other factors may also contribute to variation in arrival time. Several limitations should be considered when interpreting these findings. Using a single ant colony limits the generalisability of the results, while the small sample size reduced their reliability. Additionally, conducting experiments across different days under varying environmental conditions, such as dry weather versus post-rainfall, may have introduced variation in ant activity. Measuring arrival time based solely on the first ant to reach the food also fails to reflect overall food attractiveness or subsequent foraging activity. Furthermore, the narrow distance range may have obscured a clearer relationship between distance and arrival time. Finally, residual food or odours from previous trials could have influenced ant behaviour, and differences in hunger levels were not controlled. Overall, the findings suggest that food type and distance were relevant factors associated with ant arrival time, while the relationship with sugar addition remained inconclusive.
+
+## Answering the question (1/20)
+
+Our results suggest that food type and distance were associated with the time taken for the first ant to reach a food source. Food type showed a statistically significant association with arrival time, with plum presenting the shortest arrival times, followed by bread and chicken. Distance was also positively associated with arrival time, meaning that ants generally took longer to reach food sources placed further away.
+
+In contrast, the addition of sugar did not show a statistically significant association with arrival time, although the median was lower in trials with added sugar.
+
+Therefore, we conclude that food type and distance were the main factors associated with the time taken for the first ant to reach the food source in our experiment, while the effect of sugar addition remains inconclusive.
+
+## If repeating the work (1/20)
+
+If we were to repeat this experiment, we would conduct it in a more controlled environment, such as a terrarium or the university's animal facility. This would allow us to better control environmental conditions and monitor factors such as food availability and soil moisture. We would also considerably increase the sample size, ideally doubling the number of trials, to improve the reliability of our results.
+
+Regarding the experimental design, we would reconsider the use of distance as a randomly assigned variable and ensure that it was analysed consistently as a continuous variable. We would also improve the control of the experimental area between trials to minimise possible contamination from previous food sources.
+
+These changes would help reduce uncontrolled variation and allow us to draw more reliable conclusions about the factors associated with ant arrival time.
+
+# Data collection
+
+This is not a grade section but it is mandatory. It does not contribute to the page limits above. Provide here photograph evidence of the data collection stage. We want to see you all collecting the data, the data collection setting, organisms, layout etc, and hopefully you having some fun while doing it. There is no limit to the number of photos provided, but we expect to see 3-5 photos at least where all members of the group appear in at least 1 photo.
+
+![ECO 1](ECO%201.jpeg)
+
+![ECO 2](ECO%202.jpeg)
+
+![ECO 3](ECO%203.jpeg)
+
+![ECO 4](ECO%204.jpeg)
+
+![ECO 5](ECO%205.jpeg)
+
+![ECO 6](ECO%206.jpeg)
+
+# References (1/20)​
+
+1\. Buczkowski, G., & Bennett, G. W. (2014). Food preference and foraging activity of ants: Recommendations for field applications of low-toxicity baits. Journal of Insect Science, 14(1), 48.​
+
+Detrain, C., & Prieur, J. (2014). Sensitivity and feeding efficiency of the black garden ant Lasius niger to sugar resources. Journal of Insect Physiology.​
+
+Smith, E. J., Vizueta, J., Younger, M. A., Mullen, S. P., & Traniello, J. F. A. (2023). Dietary diversity, sociality, and the evolution of ant gustation. Frontiers in Ecology and Evolution.​
+
+Wickham, H., Çetinkaya-Rundel, M., & Grolemund, G. (2023). R for Data Science (2nd ed.). O'Reilly Media. [https://r4ds.hadley.nz/](https://r4ds.hadley.nz/?utm_source=chatgpt.com)​​
+
+Posit. (s.d.). Posit – The Open Source Data Science Company. [https://posit.co/](https://posit.co/?utm_source=chatgpt.com)​
+
+R Core Team. (s.d.). The R Project for Statistical Computing. [https://www.r-project.org/](https://www.r-project.org/?utm_source=chatgpt.com)

@@ -1,0 +1,13 @@
+Factors influencing ant foraging arrival time
+Main objective: To evaluate how food type, surface sugar addition, and distance affect the arrival time of the first foraging ant.
+Authors: Gonçalo Seixas dos Santos (62791), Hugo Luis Sardinha Bernardo Cabral Barbosa (61965), Inês Filipa André Gaspar (63420)
+Sampling location: [Quinta das Conchas, Lumiar, Lisboa]
+Observation dates: [30/10/2026 ; 03/11/2026 ; 06/11/2026 ; 02/13/2026 ; 20/11/2026 ; 24/11/2026 ; 27/11/2026]
+Amostra | Alimento | Acucar | Distancia | Tempo_h | Tempo_s
+Amostra: Unique numeric identifier for each experimental trial (dimensionless, integer)
+Alimento: Type of food bait tested (categorical: Plum, Bread, Chicken)
+Acucar: Presence or absence of added surface sugar (binary categorical: N = Without sugar, S = With sugar)
+Distancia: Distance between the ant nest/trail and the food bait (centimeters, cm)
+Tempo_h: Arrival time of the first ant recorded on the stopwatch (HH:MM:SS)
+Tempo_s: Arrival time of the first ant converted to total seconds (seconds, s)
+Total number of observations: [120]
